@@ -1,0 +1,111 @@
+[
+  {
+    "id": "01-everything-as-code",
+    "title": "Everything is code. Almost.",
+    "visual": "problem",
+    "lines": [
+      "Our infrastructure is code. Our applications are code. Even their container environments are defined in files. But what about the operating system underneath?",
+      "Imagine two servers that start out exactly the same. A package upgrade here, a quick fix there. A few months later, they behave differently.",
+      "You would not SSH into a container to make a lasting change. You would edit the Dockerfile, rebuild the image, and recreate the container. Keep any data that must survive outside the container, on a persistent volume. So why hand-maintain the operating system?",
+      "Flatcar brings that thinking to the OS layer. Start from a versioned operating system image and a configuration in your repository. Recreate the machine, preserve its data. Operating System as Code."
+    ]
+  },
+  {
+    "id": "02-meet-flatcar",
+    "title": "A small foundation for containers",
+    "visual": "identity",
+    "lines": [
+      "Flatcar is a free, open-source Linux operating system for your servers and virtual machines. It provides the foundation that your containers run on.",
+      "Each container carries an application and the libraries it needs. Flatcar supplies the shared Linux host underneath. You choose the container runtime, such as Docker or containerd, and whether to add Kubernetes, k3s, or a different stack.",
+      "You can use it in the cloud, in virtual machines, or on physical servers. Kubernetes is a common use case, but it is not required."
+    ]
+  },
+  {
+    "id": "03-understanding-immutable",
+    "title": "Immutable does not mean frozen",
+    "visual": "immutable",
+    "lines": [
+      "Immutable simply means that the base operating system is not edited in place during normal use. Think of it as a replaceable foundation.",
+      "The operating system's binaries and libraries live under slash user, on a read-only filesystem. An ordinary write is refused, while the machine carries on running.",
+      "Now imagine three virtual machines using the same OS image. Their protected base is bit-for-bit identical. Dm-verity is a Linux kernel feature that verifies blocks against the image's expected hash as they are read.",
+      "If a protected block is corrupted or tampered with, the hash check fails when that block is read. Flatcar configures dm-verity to trigger a kernel panic instead of accepting it. With the same trusted image and expected hash, every VM verifies the same base, rather than silently accepting altered OS files.",
+      "Your machine can still do useful work. Configuration and data remain writable. The important distinction is the operating system underneath, versus the state you own.",
+      "There is no traditional host package manager. Your application's dependencies go inside containers, rather than being installed into the base operating system."
+    ]
+  },
+  {
+    "id": "04-the-config",
+    "title": "Start with a hello-world configuration",
+    "visual": "config",
+    "lines": [
+      "This is what a Butane configuration looks like. As you can see, it is YAML. It is a declarative configuration language for your operating system's initial setup: users, files, networking, storage, and services.",
+      "Let's start with a simple hello-world example. Under systemd, we declare a service called hello-world. Setting enabled to true means we want it to start during boot.",
+      "The contents block is a regular systemd unit. ExecStart runs Docker's hello-world container. This is a shortened excerpt; the full unit waits for Docker and the network before it starts."
+    ]
+  },
+  {
+    "id": "05-provisioning",
+    "title": "From configuration to first boot",
+    "visual": "provision",
+    "lines": [
+      "That is the Dockerfile-like recipe for our node. It configures an operating system image that is already built. Now, how does this YAML become a running machine?",
+      "Because that recipe is a file, you can review it in Git, template it, and pass it through your infrastructure as code. The desired OS setup lives in the repository, ready to provision the next node.",
+      "Butane, the tool, translates our YAML into a JSON configuration for Ignition. Ignition is the provisioning tool that runs on first boot. It reads that configuration and applies it to the machine, creating the users, files and service definitions we asked for. Then systemd starts our hello-world service.",
+      "Changing Butane is like changing a Dockerfile. You decide when and how to recreate or reprovision. Preserve your data on separate partitions or persistent volumes, and you can treat the base OS as ephemeral. Replace the foundation. Keep what matters: your applications and their data."
+    ]
+  },
+  {
+    "id": "06-real-machine",
+    "title": "Let the machine show us",
+    "visual": "demo",
+    "lines": [
+      "Let's watch a real local Flatcar virtual machine start. This is its captured boot log, condensed. Ignition prepares the machine on first boot. Now let's inspect what that configuration produced.",
+      "The machine has reached its login prompt. First, let's check which operating system it booted.",
+      "The same configuration also set the hostname. We did not log in and change it. Ignition prepared it before the machine reached its login prompt.",
+      "The service log shows that the hello-world container already ran during boot. The machine was doing its job before our first SSH session.",
+      "Try to create a file under slash user, and the write fails. The protected base stays read-only. Our container ran without changing it."
+    ]
+  },
+  {
+    "id": "07-updates",
+    "title": "A/B updates: follow the two slots",
+    "visual": "updates",
+    "lines": [
+      "An immutable base still needs security and bug fixes. Flatcar uses two operating system slots, called A and B. In this example, the machine starts on slot A.",
+      "Flatcar downloads and stages updates automatically by default. The new version is written to passive slot B, while slot A keeps running. No live packages are replaced one by one.",
+      "A reboot switches the machine to slot B and the new version. Reboots are automatic by default, so coordinate the reboot policy with your workloads.",
+      "The old version stays in slot A as a rollback target. That does not roll back application data; those are separate responsibilities.",
+      "When the next update arrives, it overwrites the passive slot. The slots keep taking turns. The passive slot is not automatically synchronized with the active one."
+    ]
+  },
+  {
+    "id": "08-extensions",
+    "title": "What if the host needs an extra tool?",
+    "visual": "extensions",
+    "lines": [
+      "You chose how to run your containers. But how do you add the extra tools that belong on the host? A system extension lets you add compatible components without rebuilding the base operating system.",
+      "The extension is another filesystem image. Systemd merges its files into the visible system tree. The base image underneath is unchanged.",
+      "For example, an extension can provide Kubernetes host tools. Keep extensions compatible with the host, and manage their versions and updates deliberately."
+    ]
+  },
+  {
+    "id": "09-put-together",
+    "title": "Separate the pieces. Simplify the host.",
+    "visual": "workflow",
+    "lines": [
+      "Here is the whole picture. A versioned image supplies the operating system. A reviewed configuration gives a new machine its initial settings and services.",
+      "Containers carry the applications. Extensions add the host components you need. Operating system updates replace the base atomically.",
+      "Remember those two servers? A known OS image and a reviewed recipe give each replacement a starting point you understand. Replace the foundation, preserve the data, and focus on the applications that matter."
+    ]
+  },
+  {
+    "id": "10-get-started",
+    "title": "Start with one local VM",
+    "visual": "closing",
+    "lines": [
+      "You do not need a cloud account or a Kubernetes cluster to try this. Start with one local virtual machine and a small Butane configuration.",
+      "Boot it. Inspect what Ignition created. Run a container. The documentation and downloads are at flatcar dot org, with demo links in the description.",
+      "Operating System as Code: a versioned foundation, provisioned from a configuration, built to run containers. That is your introduction to Flatcar."
+    ]
+  }
+]
